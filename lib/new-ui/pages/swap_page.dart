@@ -378,14 +378,12 @@ class _NewSwapPageState extends State<NewSwapPage> {
               ? Debounce(const Duration(milliseconds: 1000))
               : Debounce(const Duration(milliseconds: 500));
 
+          widget.exchangeViewModel.isReceiveAmountEntered = false;
+          widget.exchangeViewModel.isFixedRateMode = false;
+          // Store the input before a preview or a debounced quote can start.
+          widget.exchangeViewModel.changeDepositAmount(amount: depositAmountController.text);
           _depositAmountDebounce.run(() {
             widget.exchangeViewModel.calculateBestRate();
-            if (depositAmountController.text != widget.exchangeViewModel.depositAmount &&
-                depositAmountController.text != S.of(context).all) {
-              widget.exchangeViewModel.changeDepositAmount(amount: depositAmountController.text);
-            }
-            widget.exchangeViewModel.isReceiveAmountEntered = false;
-            widget.exchangeViewModel.isFixedRateMode = false;
             if (receiveKey.currentState != null &&
                 !receiveKey.currentState!.amountFocusNode.hasFocus) {
               receiveKey.currentState!.updateFiatAmount();
@@ -962,6 +960,9 @@ class SwapProviderPreview extends StatelessWidget {
           final rate = exchangeViewModel.forcedProvider == null
               ? exchangeViewModel.bestRate
               : exchangeViewModel.forcedProviderRate;
+          final unavailable = provider == null && exchangeViewModel.noProviderForPair;
+          var providerLabel = provider?.title ?? "${S.of(context).finding_provider}...";
+          if (unavailable) providerLabel = S.of(context).no_providers_available;
 
           return GestureDetector(
             onTap: () {
@@ -995,9 +996,9 @@ class SwapProviderPreview extends StatelessWidget {
                             width: 28,
                             height: 28,
                           ),
-                        if (provider == null) const CupertinoActivityIndicator(),
+                        if (provider == null && !unavailable) const CupertinoActivityIndicator(),
                         Text(
-                          provider?.title ?? "${S.of(context).finding_provider}...",
+                          providerLabel,
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w400,
@@ -1008,6 +1009,11 @@ class SwapProviderPreview extends StatelessWidget {
                         ),
                       ],
                     ),
+                    if (unavailable)
+                      TextButton(
+                        onPressed: exchangeViewModel.calculateBestRate,
+                        child: Text(S.of(context).try_again),
+                      ),
                     if (provider != null)
                       Row(
                         children: [
